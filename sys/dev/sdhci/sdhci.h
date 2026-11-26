@@ -362,7 +362,7 @@ struct sdhci_slot {
 	device_t	bus;		/* Bus device */
 	device_t	dev;		/* Slot device */
 	u_char		num;		/* Slot number */
-	u_char		opt;		/* Slot options */
+	u_int		opt;		/* Slot options */
 #define	SDHCI_HAVE_DMA			0x01
 #define	SDHCI_PLATFORM_TRANSFER		0x02
 #define	SDHCI_NON_REMOVABLE		0x04
@@ -370,10 +370,12 @@ struct sdhci_slot {
 #define	SDHCI_TUNING_ENABLED		0x10
 #define	SDHCI_SDR50_NEEDS_TUNING	0x20
 #define	SDHCI_SLOT_EMBEDDED		0x40
-#define	SDHCI_HAVE_ADMA2		0x80	/* DMA is ADMA2, not SDMA */
+#define	SDHCI_MAX_CLK_FIXED		0x80
+#define	SDHCI_HAVE_ADMA2		0x100	/* DMA is ADMA2, not SDMA */
 	u_char		version;
 	int		timeout;	/* Transfer timeout */
 	uint32_t	max_clk;	/* Max possible freq */
+	uint32_t	host_max_clk;	/* Max freq advertised, 0 = max_clk */
 	uint32_t	timeout_clk;	/* Timeout freq */
 	bus_dma_tag_t	dmatag;
 	bus_dmamap_t	dmamap;
@@ -397,6 +399,7 @@ struct sdhci_slot {
 	uint32_t	retune_ticks;	/* Re-tuning callout ticks [hz] */
 	uint32_t	intmask;	/* Current interrupt mask */
 	uint32_t	clock;		/* Current clock freq. */
+	uint32_t	req_clock;	/* Last requested clock freq. */
 	size_t		offset;		/* Data buffer offset */
 	uint8_t		hostctrl;	/* Current host control register */
 	uint8_t		retune_count;	/* Controller re-tuning count [s] */
@@ -427,6 +430,9 @@ struct sdhci_slot {
 	struct cam_devq	*devq;
 	struct cam_sim	*sim;
 	struct mtx	sim_mtx;
+	struct taskqueue *tq;		/* Runs requests that may sleep */
+	struct task	settran_task;
+	union ccb	*settran_ccb;	/* Pending settings request */
 	u_char		card_present;	/* XXX Maybe derive this from elsewhere? */
 #endif
 };

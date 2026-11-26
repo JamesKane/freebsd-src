@@ -696,12 +696,22 @@ int bnxt_hwrm_func_backing_store_cfg(struct bnxt_softc *softc, uint32_t enables)
 				&req.cq_page_dir);
 	}
 	if (enables & HWRM_FUNC_BACKING_STORE_CFG_INPUT_ENABLES_MRAV) {
+		u32 units;
+
 		ctxm = &ctx->ctx_arr[BNXT_CTX_MRAV];
 		ctx_pg = ctxm->pg_info;
 		req.mrav_num_entries = htole32(ctx_pg->entries);
-		if (ctxm->mrav_num_entries_units)
+		units = ctxm->mrav_num_entries_units;
+		if (units) {
+			u32 num_mr, num_ah = ctxm->mrav_av_entries;
+
+			num_mr = ctx_pg->entries - num_ah;
+			req.mrav_num_entries =
+			    htole32(((num_mr / units) << 16) |
+			    (num_ah / units));
 			flags |=
 			HWRM_FUNC_BACKING_STORE_CFG_INPUT_FLAGS_MRAV_RESERVATION_SPLIT;
+		}
 		req.mrav_entry_size = htole16(ctxm->entry_size);
 		bnxt_hwrm_set_pg_attr(&ctx_pg->ring_mem,
 				&req.mrav_pg_size_mrav_lvl,
@@ -963,6 +973,9 @@ bnxt_hwrm_ver_get(struct bnxt_softc *softc)
 	 softc->hwrm_spec_code = resp->hwrm_intf_maj_8b << 16 |
                              resp->hwrm_intf_min_8b << 8 |
                              resp->hwrm_intf_upd_8b;
+	softc->hwrm_spec_code_ext = BNXT_HWRM_VER_CODE_EXT(
+	    resp->hwrm_intf_maj_8b, resp->hwrm_intf_min_8b,
+	    resp->hwrm_intf_upd_8b, resp->hwrm_intf_rsvd_8b);
 	if (resp->hwrm_intf_maj_8b < 1) {
 		 device_printf(softc->dev, "HWRM interface %d.%d.%d is older "
 			       "than 1.0.0.\n", resp->hwrm_intf_maj_8b,
@@ -2518,17 +2531,41 @@ bnxt_hwrm_set_filter(struct bnxt_softc *softc)
 {
 	struct bnxt_vnic_info *vnic = &softc->vnic_info;
 	struct bnxt_vlan_tag *tag;
+	int nfilters = 0;
 	int rc = 0;
 
 	rc = bnxt_hwrm_l2_filter_alloc(softc, 0xffff, &vnic->filter_id);
 	if (rc)
 		goto end;
 
+	/*
+	 * The filter above matches our MAC on any VLAN, so per-VLAN
+	 * filters are not needed to receive tagged traffic.  Running out
+	 * of VLAN filters (ENOMEM) must not fail the init and take the
+	 * port down.  The VLAN tag list is ordered from oldest to newest
+	 * by bnxt_vlan_register(), so the VLANs that do not get a filter
+	 * are the ones most recently added.  Any other error is fatal.
+	 */
 	SLIST_FOREACH(tag, &vnic->vlan_tags, next) {
 		rc = bnxt_hwrm_l2_filter_alloc(softc, tag->tag,
 				&tag->filter_id);
+		if (rc == ENOMEM)
+			break;
 		if (rc)
 			goto end;
+		nfilters++;
+	}
+
+	if (tag != NULL) {
+		struct bnxt_vlan_tag *full = tag;
+		int ntags = nfilters;
+
+		SLIST_FOREACH_FROM(tag, &vnic->vlan_tags, next)
+			ntags++;
+		device_printf(softc->dev, "out of L2 filters: %d of %d VLANs "
+		    "have none (VLAN %d and newer)\n", ntags - nfilters,
+		    ntags, full->tag);
+		rc = 0;
 	}
 
 end:

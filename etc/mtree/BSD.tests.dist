@@ -819,6 +819,8 @@
         ..
         compat32
         ..
+        cpuctl
+        ..
         devrandom
         ..
         dtrace
@@ -828,6 +830,8 @@
         file
         ..
         fs
+            cd9660
+            ..
             fdescfs
             ..
             fusefs
@@ -894,6 +898,8 @@
         kqueue
             libkqueue
             ..
+        ..
+        libkern
         ..
         mac
             bsdextended
@@ -984,6 +990,8 @@
             ..
         ..
         pmc
+            amd
+            ..
         ..
         posixshm
         ..
@@ -1317,8 +1325,12 @@
         ..
         praudit
         ..
+        pkg
+        ..
         pw
         ..
+	pwd_mkdb
+	..
         quot
         ..
         rpcbind

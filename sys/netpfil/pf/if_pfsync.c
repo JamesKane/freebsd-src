@@ -872,9 +872,9 @@ pfsync_state_import(union pfsync_state_union *sp, int flags, int msg_version)
 		 * Ensure we don't over/under flow if our local timeout or
 		 * uptime is lower than the remote timeout.
 		 */
-		if (timeout > expire && st->expire > (timeout - expire))
-			st->expire -= (timeout - expire)
-			    * 1000;
+		if (timeout > expire &&
+		    st->expire > ((timeout - expire) * 1000))
+			st->expire -= (timeout - expire) * 1000;
 	}
 
 	if (! (st->act.rtableid == -1 ||
@@ -1029,6 +1029,7 @@ pfsync_input(struct mbuf **mp, int *offp __unused, int proto __unused)
 		rv = (*pfsync_acts[subh.action])(m, offset, count, flags, subh.action);
 		if (rv == -1) {
 			PF_RULES_RUNLOCK();
+			m_freem(m);
 			return (IPPROTO_DONE);
 		}
 
@@ -1394,6 +1395,7 @@ pfsync_in_upd(struct mbuf *m, int offset, int count, int flags, int action)
 			pfsync_undefer_state(st, 1);
 		}
 
+		pfsync_alloc_scrub_memory(&sp.pfs_1301.dst, &st->dst);
 		if (st->key[PF_SK_WIRE]->proto == IPPROTO_TCP)
 			sync = pfsync_upd_tcp(st, &sp.pfs_1301.src, &sp.pfs_1301.dst);
 		else {
@@ -1413,8 +1415,6 @@ pfsync_in_upd(struct mbuf *m, int offset, int count, int flags, int action)
 				pf_state_peer_ntoh(&sp.pfs_1301.dst, &st->dst);
 		}
 		if (sync < 2) {
-			pfsync_alloc_scrub_memory(&sp.pfs_1301.dst, &st->dst);
-			pf_state_peer_ntoh(&sp.pfs_1301.dst, &st->dst);
 			st->expire = pf_get_uptime();
 			st->timeout = timeout;
 		}
@@ -1478,6 +1478,7 @@ pfsync_in_upd_c(struct mbuf *m, int offset, int count, int flags, int action)
 			pfsync_undefer_state(st, 1);
 		}
 
+		pfsync_alloc_scrub_memory(&up.dst, &st->dst);
 		if (st->key[PF_SK_WIRE]->proto == IPPROTO_TCP)
 			sync = pfsync_upd_tcp(st, &up.src, &up.dst);
 		else {
@@ -1497,8 +1498,6 @@ pfsync_in_upd_c(struct mbuf *m, int offset, int count, int flags, int action)
 				pf_state_peer_ntoh(&up.dst, &st->dst);
 		}
 		if (sync < 2) {
-			pfsync_alloc_scrub_memory(&up.dst, &st->dst);
-			pf_state_peer_ntoh(&up.dst, &st->dst);
 			st->expire = pf_get_uptime();
 			st->timeout = up.timeout;
 		}
@@ -1601,6 +1600,7 @@ pfsync_in_bus(struct mbuf *m, int offset, int count, int flags, int action)
 	}
 
 	if (m->m_pkthdr.len < (offset + len)) {
+		PFSYNC_BUNLOCK(sc);
 		V_pfsyncstats.pfsyncs_badlen++;
 		return (-1);
 	}
@@ -1715,7 +1715,6 @@ pfsync_in_eof(struct mbuf *m, int offset, int count, int flags, int action)
 		V_pfsyncstats.pfsyncs_badlen++;
 
 	/* we're done. free and let the caller return */
-	m_freem(m);
 	return (-1);
 }
 
@@ -1724,7 +1723,6 @@ pfsync_in_error(struct mbuf *m, int offset, int count, int flags, int action)
 {
 	V_pfsyncstats.pfsyncs_badact++;
 
-	m_freem(m);
 	return (-1);
 }
 
@@ -1732,7 +1730,6 @@ static int
 pfsyncoutput(struct ifnet *ifp, struct mbuf *m, const struct sockaddr *dst,
 	struct route *rt)
 {
-	m_freem(m);
 	return (0);
 }
 

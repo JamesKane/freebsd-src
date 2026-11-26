@@ -10,6 +10,7 @@
 # Copyright (c) 2017-2022 Rhodri James <rhodri@wildebeest.org.uk>
 # Copyright (c) 2020      Jeffrey Walton <noloader@gmail.com>
 # Copyright (c) 2024      Dag-Erling Smørgrav <des@des.dev>
+# Copyright (c) 2026      Funda Wang <fundawang@yeah.net>
 # Licensed under the MIT license:
 #
 # Permission is  hereby granted,  free of charge,  to any  person obtaining
@@ -50,6 +51,8 @@ runtests_SOURCES = \
     dummy.c \
     handlers.c \
     hash_tests.c \
+    entities_tests.c \
+    fifth_edition_tests.c \
     memcheck.c \
     minicheck.c \
     misc_tests.c \
@@ -58,11 +61,12 @@ runtests_SOURCES = \
     props_tests.c \
     runtests.c \
     structdata.c \
+    utfx.c \
     xcs_tests.c
 
-runtests_LDADD = ../lib/libtestpat.la
+runtests_LDADD = ../lib/libtestpat.la @LIBM@
 
-runtests_LDFLAGS = @AM_LDFLAGS@ @LIBM@
+runtests_LDFLAGS = @AM_LDFLAGS@
 
 EXTRA_DIST = \
     acc_tests.h \
@@ -73,6 +77,8 @@ EXTRA_DIST = \
     dummy.h \
     handlers.h \
     hash_tests.h \
+    entities_tests.h \
+    fifth_edition_tests.h \
     memcheck.h \
     minicheck.h \
     misc_tests.h \
@@ -82,6 +88,7 @@ EXTRA_DIST = \
     README.md \
     structdata.h \
     udiffer.py \
+    utfx.h \
     xcs_tests.h \
     xmltest.log.expected \
     xmltest.sh

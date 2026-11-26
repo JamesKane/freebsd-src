@@ -175,6 +175,8 @@ static int	acpi_isa_get_compatid(device_t dev, uint32_t *cids, int count);
 static ACPI_STATUS acpi_device_scan_cb(ACPI_HANDLE h, UINT32 level,
 		    void *context, void **retval);
 static ACPI_STATUS acpi_find_dsd(struct acpi_device *ad);
+static ACPI_STATUS acpi_ad_get_prop(struct acpi_device *ad,
+		    const char *propname, const ACPI_OBJECT **value);
 static void	acpi_platform_osc(device_t dev);
 static void	acpi_probe_children(device_t bus);
 static void	acpi_probe_order(ACPI_HANDLE handle, int *order);
@@ -750,9 +752,6 @@ acpi_attach(device_t dev)
 			      "acpi");
     sc->acpi_dev_t->si_drv1 = sc;
 
-    if ((error = acpi_machdep_init(dev)))
-	goto out;
-
     /*
      * Setup our sysctl tree.
      *
@@ -820,6 +819,11 @@ acpi_attach(device_t dev)
 	&acpi_override_isa_irq_polarity, 0,
 	"Force active-hi polarity for edge-triggered ISA IRQs");
 #endif
+
+    if ((error = acpi_machdep_init(dev))) {
+	sysctl_ctx_free(&sc->acpi_sysctl_ctx);
+	goto out;
+    }
 
     /* Register ACPI again to pass the correct argument of pm_func. */
     power_pm_register(POWER_PM_TYPE_ACPI, acpi_pm_func, sc,
@@ -2028,12 +2032,16 @@ static ACPI_STATUS
 acpi_device_get_prop(device_t bus, device_t dev, const char *propname,
     const ACPI_OBJECT **value)
 {
+	return (acpi_ad_get_prop(device_get_ivars(dev), propname, value));
+}
+
+static ACPI_STATUS
+acpi_ad_get_prop(struct acpi_device *ad, const char *propname,
+    const ACPI_OBJECT **value)
+{
 	const ACPI_OBJECT *pkg, *name, *val;
-	struct acpi_device *ad;
 	ACPI_STATUS status;
 	int i;
-
-	ad = device_get_ivars(dev);
 
 	if (ad == NULL || propname == NULL)
 		return (AE_BAD_PARAMETER);
@@ -2131,10 +2139,22 @@ static ssize_t
 acpi_bus_get_prop(device_t bus, device_t child, const char *propname,
     void *propvalue, size_t size, device_property_type_t type)
 {
+	return (acpi_ad_get_property(device_get_ivars(child), propname,
+	    propvalue, size, type));
+}
+
+/*
+ * Return a _DSD property of the device described by ad, for buses whose
+ * children are ACPI devices but whose ivars are not a struct acpi_device.
+ */
+ssize_t
+acpi_ad_get_property(struct acpi_device *ad, const char *propname,
+    void *propvalue, size_t size, device_property_type_t type)
+{
 	ACPI_STATUS status;
 	const ACPI_OBJECT *obj;
 
-	status = acpi_device_get_prop(bus, child, propname, &obj);
+	status = acpi_ad_get_prop(ad, propname, &obj);
 	if (ACPI_FAILURE(status))
 		return (-1);
 
@@ -2189,7 +2209,7 @@ acpi_bus_get_prop(device_t bus, device_t child, const char *propname,
 
 			h = acpi_GetReference(NULL,
 			    __DECONST(ACPI_OBJECT *, obj));
-			memcpy(propvalue, h, sizeof(ACPI_HANDLE));
+			memcpy(propvalue, &h, sizeof(ACPI_HANDLE));
 		}
 		return (sizeof(ACPI_HANDLE));
 	default:
@@ -3669,6 +3689,12 @@ do_idle(struct acpi_softc *sc, enum acpi_sleep_state *slp_state,
     register_t rflags)
 {
 
+    if (acpi_susp_bounce) {
+	device_printf(sc->acpi_dev,
+	    "debug.acpi.suspend_bounce set; not suspending-to-idle\n");
+	goto bounce;
+    }
+
     intr_suspend();
 
     /*
@@ -3688,6 +3714,8 @@ do_idle(struct acpi_softc *sc, enum acpi_sleep_state *slp_state,
     cpu_idle(0);
 
     intr_resume(false);
+
+bounce:
     intr_restore(rflags);
     *slp_state |= ACPI_SS_SLEPT;
 }
@@ -3902,7 +3930,7 @@ backout:
 
     EVENTHANDLER_INVOKE(power_resume, stype);
 
-    if (ACPI_SUCCESS(status)) {
+    if (ACPI_SUCCESS(status) && !acpi_susp_bounce) {
 	if (stype == POWER_STYPE_SUSPEND_TO_IDLE)
 	    check_post_suspend_to_idle(sc->acpi_dev);
 	EVENTHANDLER_INVOKE(power_resume_check, stype);

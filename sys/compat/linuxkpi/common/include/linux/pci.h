@@ -405,7 +405,25 @@ extern const struct bus_type pci_bus_type;
 static inline bool
 dev_is_pci(struct device *dev)
 {
-	return (dev != NULL && dev->bus == &pci_bus_type);
+	device_t parent;
+
+	if (dev == NULL)
+		return (false);
+	if (dev->bus == &pci_bus_type)
+		return (true);
+	if (dev->bsddev == NULL)
+		return (false);
+	parent = device_get_parent(dev->bsddev);
+	if (parent == NULL)
+		return (false);
+	/*
+	 * drmn driver is attached to PCI bus via intermediate vgapci
+	 * driver. Check for it presence in device tree branch too to
+	 * handle drm-kmod cases.
+	 */
+	if (device_get_devclass(parent) == devclass_find("vgapci"))
+		return (true);
+	return (is_pci_device(dev->bsddev));
 }
 
 static inline uint16_t

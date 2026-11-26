@@ -108,6 +108,7 @@ VNET_DEFINE(int, nd6_defifindex);
 
 VNET_DEFINE(int, ip6_use_tempaddr) = 0;
 VNET_DEFINE(bool, ip6_use_stableaddr) = 1;
+VNET_DEFINE(bool, ip6_use_optimistic) = 1;
 
 VNET_DEFINE(int, ip6_desync_factor);
 VNET_DEFINE(uint32_t, ip6_temp_max_desync_factor) = TEMP_MAX_DESYNC_FACTOR_BASE;
@@ -298,7 +299,7 @@ nd6_ra_opt_pi(struct nd_opt_hdr *pt, struct ifnet *ifp,
 		return;
 	}
 
-	bzero(&pr, sizeof(pr));
+	memset(&pr, 0, sizeof(pr));
 	pr.ndpr_prefix.sin6_family = AF_INET6;
 	pr.ndpr_prefix.sin6_len = sizeof(pr.ndpr_prefix);
 	pr.ndpr_prefix.sin6_addr = pi->nd_opt_pi_prefix;
@@ -569,7 +570,7 @@ nd6_ra_input(struct mbuf *m, int off, int icmp6len)
 	if (IN6_IS_ADDR_MULTICAST(&ip6->ip6_dst))
 		mcast = true;
 
-	bzero(&dr0, sizeof(dr0));
+	memset(&dr0, 0, sizeof(dr0));
 	dr0.rtaddr = saddr6;
 	dr0.raflags = nd_ra->nd_ra_flags_reserved;
 	/*
@@ -1985,7 +1986,7 @@ restart:
 			if (find_pfxlist_reachable_router(ifa->ia6_ndpr)) {
 				if (ifa->ia6_flags & IN6_IFF_DETACHED) {
 					ifa->ia6_flags &= ~IN6_IFF_DETACHED;
-					ifa->ia6_flags |= IN6_IFF_TENTATIVE;
+					in6_ifa_need_dad(ifa);
 					nd6_dad_start((struct ifaddr *)ifa, 0);
 				}
 			} else {
@@ -1999,7 +2000,7 @@ restart:
 
 			if (ifa->ia6_flags & IN6_IFF_DETACHED) {
 				ifa->ia6_flags &= ~IN6_IFF_DETACHED;
-				ifa->ia6_flags |= IN6_IFF_TENTATIVE;
+				in6_ifa_need_dad(ifa);
 				/* Do we need a delay in this case? */
 				nd6_dad_start((struct ifaddr *)ifa, 0);
 			}
@@ -2793,7 +2794,7 @@ nd6_sysctl_drlist(SYSCTL_HANDLER_ARGS)
 	if (error != 0)
 		return (error);
 
-	bzero(&d, sizeof(d));
+	memset(&d, 0, sizeof(d));
 	d.rtaddr.sin6_family = AF_INET6;
 	d.rtaddr.sin6_len = sizeof(d.rtaddr);
 
