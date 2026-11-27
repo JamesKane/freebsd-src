@@ -22,9 +22,11 @@
  * goes from about 300 W to 190 W) and rises again about 10 s after they
  * come back, so the limit goes off only after MSLT has read 0 for
  * ASMC_PLIMIT_OFF_SAMPLES samples in a row, longer than that swing; macOS
- * also holds the GPUs down from the first rise.  At detach and
- * suspend an active limit is reported off, so nothing stays capped with no
- * one left to release it.
+ * also holds the GPUs down from the first rise.  While the limit is on it is
+ * sent again on every sample, so a listener that registers late (a GPU
+ * driver loaded while the limit is latched) still hears it; listeners act
+ * only on a change.  At detach and suspend an active limit is reported off,
+ * so nothing stays capped with no one left to release it.
  *
  * Only models in the table poll; elsewhere this does nothing.
  */
@@ -76,13 +78,13 @@ asmc_plimit_flt(const uint8_t *buf)
 	return (MIN((int)(mant >> (23 - exp)), 1000));
 }
 
-/* Sends an edge to the event's listeners. */
+/* Sends the state to the event's listeners: each sample while on, once off. */
 static void
 asmc_plimit_set(struct asmc_softc *sc, bool active)
 {
 
 	sx_assert(&sc->sc_plimit_sx, SA_XLOCKED);
-	if (active == sc->sc_plimit_active)
+	if (!active && !sc->sc_plimit_active)
 		return;
 	sc->sc_plimit_active = active;
 	EVENTHANDLER_INVOKE(platform_power_limit, active ? 1 : 0);
@@ -110,9 +112,9 @@ asmc_plimit_task(void *arg, int pending __unused)
 		if (bits != 0 && (bits & 0x80000000) == 0) {
 			sc->sc_plimit_zeros = 0;
 			asmc_plimit_set(sc, true);
-		} else if (sc->sc_plimit_active &&
-		    ++sc->sc_plimit_zeros >= ASMC_PLIMIT_OFF_SAMPLES)
-			asmc_plimit_set(sc, false);
+		} else if (sc->sc_plimit_active)
+			asmc_plimit_set(sc,
+			    ++sc->sc_plimit_zeros < ASMC_PLIMIT_OFF_SAMPLES);
 	}
 	if (asmc_key_read(dev, ASMC_KEY_PLIMIT_GPU, buf, 1) == 0)
 		sc->sc_plimit_gpu = buf[0];
