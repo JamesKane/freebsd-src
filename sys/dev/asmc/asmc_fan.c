@@ -149,11 +149,15 @@ asmc_fanpol_task(void *arg, int pending __unused)
 	demand = MIN(demand, sc->sc_fanpol_top);
 	demand = MAX(demand, m->fwmin);
 
-	/* Up at once; down slowly, and only past a band. */
+	/*
+	 * Up at once; down slowly, and only past a band, except that with
+	 * nothing asking for more the floor falls all the way to fwmin.
+	 */
 	floor = sc->sc_fanpol_floor;
 	if (demand > floor)
 		floor = demand;
-	else if (demand < floor - ASMC_FANPOL_FALL_BAND)
+	else if (demand < floor - ASMC_FANPOL_FALL_BAND ||
+	    (demand == m->fwmin && floor > m->fwmin))
 		floor = MAX(demand, floor - ASMC_FANPOL_FALL_STEP);
 
 	/*
