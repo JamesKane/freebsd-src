@@ -60,19 +60,25 @@ struct asmc_fanpol_model {
 
 /*
  * MacPro6,1: one fan for the CPU and both D700s on a shared heatsink.
- * The SMC reads both GPU dies without a GPU driver.  F0Mx reads 1900-2035
- * and changes on its own; it is not a cap (a 2200 rpm floor holds), so the
- * top is the table's.  The curve is provisional until a macOS baseline is
- * captured on the machine.
+ * The SMC reads both GPU dies without a GPU driver.
+ *
+ * Under macOS the SMC holds the fan at its maximum, about 2500 rpm at idle
+ * and 2600 under load (the target and F0Mx both stop at 2600), and macOS
+ * writes no fan key.  From a power-off, without macOS, the SMC curve sits
+ * at 790 rpm until a GPU passes about 58 C and reaches about 2000 rpm only
+ * minutes into a load.  With 24 CPU threads for five minutes that is
+ * 80 C on the CPU die against 71 C at 2600 rpm.  Even at 2600 rpm, both
+ * GPUs at about 80 W with the CPU loaded keep climbing past 85 C, so the
+ * curve reaches the top early.
  */
 static const struct asmc_fanpol_model asmc_fanpol_models[] = {
 	{
 		.product = "MacPro6,1",
 		.fan = 0,
 		.fwmin = 790,
-		.top = 2400,
-		.gpu = { "gpu", { "TG0D", "TG1D" }, 50, 75 },
-		.cpu = { "cpu", { "TCXc", "TC0P" }, 60, 90 },
+		.top = 2600,
+		.gpu = { "gpu", { "TG0D", "TG1D" }, 45, 65 },
+		.cpu = { "cpu", { "TCXc", "TC0P" }, 55, 80 },
 	},
 };
 
