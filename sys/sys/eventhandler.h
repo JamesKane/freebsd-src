@@ -282,6 +282,13 @@ EVENTHANDLER_DECLARE(kld_load, kld_load_fn);
 EVENTHANDLER_DECLARE(kld_unload, kld_unload_fn);
 EVENTHANDLER_DECLARE(kld_unload_try, kld_unload_try_fn);
 
+/*
+ * Platform power limit: the platform (an Apple SMC, say) asks devices to
+ * run at their lowest power while active != 0.  Sent on each change.
+ */
+typedef void (*platform_power_limit_fn)(void *, int active);
+EVENTHANDLER_DECLARE(platform_power_limit, platform_power_limit_fn);
+
 /* Generic graphics framebuffer interface */
 struct fb_info;
 typedef void (*register_framebuffer_fn)(void *, struct fb_info *);

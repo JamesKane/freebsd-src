@@ -110,6 +110,16 @@ struct asmc_softc {
 	int			sc_fanpol_cpu_start;
 	int			sc_fanpol_cpu_full;
 	int			sc_fanpol_top;
+	/* Platform power limit (asmc_plimit.c); off = none for this Mac */
+	struct sx		sc_plimit_sx;
+	struct timeout_task	sc_plimit_task;
+	bool			sc_plimit_enabled;
+	bool			sc_plimit_running;
+	bool			sc_plimit_active;
+	int			sc_plimit_zeros;	/* zero samples in a row */
+	int			sc_plimit_level;
+	int			sc_plimit_gpu;
+	int			sc_plimit_cpu;
 };
 
 /*
@@ -278,6 +288,12 @@ void	asmc_fanpol_attach(device_t dev);
 void	asmc_fanpol_detach(device_t dev);
 void	asmc_fanpol_suspend(device_t dev);
 void	asmc_fanpol_resume(device_t dev);
+
+/* Platform power limit, asmc_plimit.c. */
+void	asmc_plimit_attach(device_t dev);
+void	asmc_plimit_detach(device_t dev);
+void	asmc_plimit_suspend(device_t dev);
+void	asmc_plimit_resume(device_t dev);
 
 /* Key readers shared with the sysctl layer. */
 int	asmc_sms_read(device_t dev, const char *key, int16_t *val);

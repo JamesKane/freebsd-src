@@ -121,6 +121,7 @@ dev/asmc/asmc_debug.c		optional	asmc isa asmc_debug
 dev/asmc/asmc_fan.c		optional	asmc isa
 dev/asmc/asmc_mmio.c		optional	asmc isa
 dev/asmc/asmc_pio.c		optional	asmc isa
+dev/asmc/asmc_plimit.c		optional	asmc isa
 dev/asmc/asmc_sysctl.c		optional	asmc isa
 dev/axgbe/if_axgbe_pci.c	optional	axp
 dev/axgbe/xgbe-desc.c		optional	axp
