@@ -97,6 +97,19 @@ struct asmc_softc {
 	int			sc_has_safespeed;
 	int			sc_has_alsl;	/* ALSL interrupt source */
 	eventhandler_tag	sc_shutdown_tag;
+	/* Fan floor policy (asmc_fan.c); NULL model = none for this Mac */
+	const struct asmc_fanpol_model *sc_fanpol_model;
+	struct sx		sc_fanpol_sx;
+	struct timeout_task	sc_fanpol_task;
+	eventhandler_tag	sc_fanpol_shutdown_tag;
+	bool			sc_fanpol_running;
+	int			sc_fanpol_enabled;
+	int			sc_fanpol_floor;
+	int			sc_fanpol_gpu_start;
+	int			sc_fanpol_gpu_full;
+	int			sc_fanpol_cpu_start;
+	int			sc_fanpol_cpu_full;
+	int			sc_fanpol_top;
 };
 
 /*
@@ -259,6 +272,12 @@ int	asmc_key_getinfo(device_t dev, const char *key, uint8_t *len,
 	    char *type);
 int	asmc_key_dump_by_index(device_t dev, int index, char *key, char *type,
 	    uint8_t *len);
+
+/* Fan floor policy, asmc_fan.c. */
+void	asmc_fanpol_attach(device_t dev);
+void	asmc_fanpol_detach(device_t dev);
+void	asmc_fanpol_suspend(device_t dev);
+void	asmc_fanpol_resume(device_t dev);
 
 /* Key readers shared with the sysctl layer. */
 int	asmc_sms_read(device_t dev, const char *key, int16_t *val);

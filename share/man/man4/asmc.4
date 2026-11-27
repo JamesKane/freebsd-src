@@ -4,7 +4,7 @@
 .\"
 .\" SPDX-License-Identifier: BSD-2-Clause
 .\"
-.Dd November 10, 2026
+.Dd November 27, 2026
 .Dt ASMC 4
 .Os
 .Sh NAME
@@ -69,6 +69,42 @@ minimum fan speed, the minimum speed and the maximum speed
 respectively.
 .Pp
 All values are in RPM.
+.Sh FAN FLOOR POLICY
+On models whose SMC fan curve reacts late, currently the MacPro6,1,
+the driver raises the fan's minimum speed from the hottest of its sensors
+every two seconds and leaves the fan in automatic mode.
+The SMC's own curve still runs above that floor.
+The floor rises at once and falls by at most 50 RPM per sample.
+A sensor that fails to read, or reads 0\(de or 127\(deC, counts as hot.
+The firmware minimum is written back at shutdown, at detach and on suspend;
+after a panic the floor stays raised.
+.Pp
+The
+.Va dev.asmc.%d.fanpolicy
+tree holds:
+.Bl -tag -width "gpu_start, gpu_full"
+.It Va enabled
+1 to run the policy (the default), 0 to stop it and restore the firmware
+minimum.
+.It Va floor
+the last minimum written.
+.It Va fwmin
+the firmware minimum.
+.It Va gpu_start , gpu_full
+GPU die temperatures, in \(deC, where the floor starts to rise and where it
+reaches
+.Va top .
+.It Va cpu_start , cpu_full
+the same for the CPU.
+.It Va top
+the highest floor written, in RPM.
+.El
+.Pp
+Writes to
+.Va minspeed
+are overwritten while the policy runs; set
+.Va enabled
+to 0 first.
 .Sh POWER MANAGEMENT
 The
 .Va dev.asmc.%d.auto_poweron

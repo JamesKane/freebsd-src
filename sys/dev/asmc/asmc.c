@@ -46,6 +46,7 @@
 #include <sys/module.h>
 #include <sys/mutex.h>
 #include <sys/reboot.h>
+#include <sys/sx.h>
 #include <sys/sysctl.h>
 #include <sys/systm.h>
 #include <sys/taskqueue.h>
@@ -249,6 +250,7 @@ asmc_attach(device_t dev)
 
 	asmc_sysctl_add_fan(dev, sysctlctx);
 	asmc_sysctl_add_temp(dev, sysctlctx);
+	asmc_fanpol_attach(dev);
 
 	if (sc->sc_has_light) {
 		asmc_sysctl_add_light(dev, sysctlctx);
@@ -342,6 +344,9 @@ asmc_detach(device_t dev)
 {
 	struct asmc_softc *sc = device_get_softc(dev);
 
+	/* First: it writes the firmware minimum back through the SMC. */
+	asmc_fanpol_detach(dev);
+
 	if (sc->sc_shutdown_tag != NULL) {
 		EVENTHANDLER_DEREGISTER(shutdown_pre_sync, sc->sc_shutdown_tag);
 		sc->sc_shutdown_tag = NULL;
@@ -401,6 +406,7 @@ asmc_suspend(device_t dev)
 {
 	struct asmc_softc *sc = device_get_softc(dev);
 
+	asmc_fanpol_suspend(dev);
 	sc->sc_fanmanual_saved = 0;
 	if (asmc_fan_manual_get(dev, &sc->sc_fanmanual_saved) != 0)
 		return (0);
@@ -430,6 +436,7 @@ asmc_resume(device_t dev)
 	if (sc->sc_has_sms)
 		asmc_sms_init(dev);
 
+	asmc_fanpol_resume(dev);
 	return (0);
 }
 
