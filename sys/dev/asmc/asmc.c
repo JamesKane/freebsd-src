@@ -676,6 +676,7 @@ static const struct {
 	{ "sp69",  512 },
 	{ "sp96",   64 },
 	{ "sp2d", 8192 },
+	{ "spa5",   32 },	/* power, e.g. MacPro6,1 PG0R */
 	{ "ui16",    1 },
 	{ "",        0 },
 };
